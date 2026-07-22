@@ -1,0 +1,92 @@
+name: CI
+
+on:
+  push:
+    branches: ['*']
+
+jobs:
+  lint-and-build:
+    name: Lint, Test & Build
+    runs-on: ubuntu-latest
+
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: teacher-db
+          MYSQL_USER: teacher-user
+          MYSQL_PASSWORD: teacher-password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -proot"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: yarn
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - name: Install dependencies
+        run: yarn install --immutable
+
+      - name: Lint
+        run: yarn lint
+
+      - name: Generate Prisma Client
+        run: yarn prisma generate
+
+      # e2e's globalSetup (test/setup-e2e.ts) runs `CREATE DATABASE IF NOT EXISTS`
+      # against the server, which needs a global CREATE privilege — the MySQL image's
+      # default MYSQL_USER grant is scoped to MYSQL_DATABASE only. Mirrors the grant
+      # in misc/docker/mysql-init/01-grants.sql used for local dev.
+      - name: Grant test user database-creation privileges
+        run: |
+          mysql -h 127.0.0.1 -P 3306 -uroot -proot \
+            -e "GRANT ALL PRIVILEGES ON *.* TO 'teacher-user'@'%'; FLUSH PRIVILEGES;"
+
+      - name: Unit Test
+        run: yarn test
+
+      - name: E2E Test
+        run: yarn test:e2e
+
+      - name: Build
+        run: yarn build
+
+  commitlint:
+    name: Validate commit messages
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: yarn
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - name: Install dependencies
+        run: yarn install --immutable
+
+      - name: Validate commit messages
+        run: yarn commitlint --from ${{ github.event.pull_request.base.sha }} --to ${{ github.event.pull_request.head.sha }} --verbose

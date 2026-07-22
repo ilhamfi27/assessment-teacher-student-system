@@ -1,0 +1,67 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["partialIndexes"]
+}
+
+generator zod {
+  provider                         = "zod-prisma-types"
+  output                           = "../src/shared/zod"
+  previewFeatures                  = ["partialIndexes"]
+  addIncludeType                   = "false"
+  addInputTypeValidation           = "false"
+  addSelectType                    = "false"
+  coerceDate                       = "false"
+  createInputTypes                 = "false"
+  createModelTypes                 = "true"
+  createOptionalDefaultValuesTypes = "false"
+  createPartialTypes               = "false"
+  createRelationValuesTypes        = "true"
+  useDefaultValidators             = "false"
+  useMultipleFiles                 = "true"
+  validateWhereUniqueInput         = "false"
+  writeBarrelFiles                 = "false"
+  writeNullishInModelTypes         = "false"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+model MTeacher {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  name      String?
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  registrations TStudentTeacher[]
+
+  @@map("m_teachers")
+}
+
+model MStudent {
+  id          String    @id @default(uuid())
+  email       String    @unique
+  name        String?
+  suspendedAt DateTime? @map("suspended_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  registrations TStudentTeacher[]
+
+  @@map("m_students")
+}
+
+model TStudentTeacher {
+  id        String   @id @default(uuid())
+  studentId String   @map("student_id")
+  teacherId String   @map("teacher_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  student MStudent @relation(fields: [studentId], references: [id])
+  teacher MTeacher @relation(fields: [teacherId], references: [id])
+
+  @@unique([studentId, teacherId])
+  @@map("t_student_teachers")
+}
+

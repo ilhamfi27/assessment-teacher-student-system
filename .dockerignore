@@ -1,0 +1,26 @@
+# Dependency directories
+node_modules
+
+# Git
+.git
+.gitignore
+.gitattributes
+
+# Yarn
+.yarn/cache
+.yarn/unplugged
+.yarn/install-state.gz
+
+# Docs & misc
+docs
+*.md
+.editorconfig
+.turbo
+
+# GitHub Actions
+.github
+
+# Environment files
+.env
+.env.*
+!.env.example
